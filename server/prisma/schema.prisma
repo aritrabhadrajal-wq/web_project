@@ -1,0 +1,311 @@
+// Prisma schema for SmartPark
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model User {
+  id               String            @id @default(uuid())
+  name             String
+  email            String            @unique
+  password         String
+  phone            String?
+  role             String            @default("DRIVER") // DRIVER, PARKING_OWNER, CARETAKER, ADMIN
+  status           String            @default("ACTIVE") // ACTIVE, SUSPENDED
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+
+  vehicles         Vehicle[]
+  facilities       ParkingFacility[] @relation("FacilityOwner")
+  caretakerAt      ParkingFacility[] @relation("FacilityCaretakers")
+  bookings         Booking[]
+  reviews          Review[]
+  favorites        Favorite[]
+  notifications    Notification[]
+  auditLogs        AuditLog[]
+  staffCheckRecords CheckInOutRecord[] @relation("StaffMember")
+
+  @@index([email])
+  @@index([role])
+}
+
+model Vehicle {
+  id               String       @id @default(uuid())
+  userId           String
+  licensePlate     String
+  model            String?
+  vehicleType      String       // MOTORCYCLE, SCOOTER, CAR, SUV, VAN, TRUCK
+  isDefault        Boolean      @default(false)
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+
+  user             User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  bookings         Booking[]
+
+  @@unique([userId, licensePlate])
+  @@index([userId])
+}
+
+model ParkingFacility {
+  id                 String             @id @default(uuid())
+  ownerId            String
+  name               String
+  description        String?
+  address            String
+  city               String
+  state              String
+  postalCode         String?
+  latitude           Float
+  longitude          Float
+  entranceLatitude   Float?
+  entranceLongitude  Float?
+  contactPhone       String
+  operatingHours     String             @default("24/7")
+  modelType          String             @default("BAY_ASSIGNED") // BAY_ASSIGNED, CAPACITY_BASED
+  approvalStatus     String             @default("APPROVED")    // PENDING, APPROVED, REJECTED
+  facilityStatus     String             @default("OPEN")        // OPEN, CLOSED, UNDER_MAINTENANCE
+  totalCapacity      Int                @default(20)
+  availableCapacity  Int                @default(20)
+  coveredParking     Boolean            @default(true)
+  amenities          String             @default("CCTV,Security Guard,EV Charging,Lighting") // comma-separated
+  upiId              String?
+  upiQrImage         String?
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+
+  owner              User               @relation("FacilityOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  caretakers         User[]             @relation("FacilityCaretakers")
+  images             ParkingImage[]
+  slots              ParkingSlot[]
+  pricingRules       PricingRule[]
+  bookings           Booking[]
+  reviews            Review[]
+  favorites          Favorite[]
+  availabilityEvents AvailabilityEvent[]
+
+  @@index([city])
+  @@index([latitude, longitude])
+  @@index([ownerId])
+  @@index([approvalStatus, facilityStatus])
+}
+
+model ParkingImage {
+  id           String          @id @default(uuid())
+  facilityId   String
+  url          String
+  caption      String?
+  isPrimary    Boolean         @default(false)
+  displayOrder Int             @default(0)
+  isSample     Boolean         @default(false)
+  createdAt    DateTime        @default(now())
+
+  facility     ParkingFacility @relation(fields: [facilityId], references: [id], onDelete: Cascade)
+
+  @@index([facilityId])
+}
+
+model ParkingSlot {
+  id                 String          @id @default(uuid())
+  facilityId         String
+  slotNumber         String          // e.g. A01, A02, B01
+  vehicleCategory    String          // MOTORCYCLE, SCOOTER, CAR, SUV, VAN, TRUCK
+  operationalStatus  String          @default("AVAILABLE") // AVAILABLE, OCCUPIED, RESERVED, MAINTENANCE
+  floorLevel         String          @default("G")
+  currentBookingId   String?
+  createdAt          DateTime        @default(now())
+  updatedAt          DateTime        @updatedAt
+
+  facility           ParkingFacility @relation(fields: [facilityId], references: [id], onDelete: Cascade)
+  bookings           Booking[]       @relation("AssignedSlot")
+  availabilityEvents AvailabilityEvent[]
+
+  @@unique([facilityId, slotNumber])
+  @@index([facilityId, operationalStatus])
+}
+
+model PricingRule {
+  id                  String          @id @default(uuid())
+  facilityId          String
+  vehicleCategory     String          // MOTORCYCLE, SCOOTER, CAR, SUV, VAN, TRUCK
+  hourlyRate          Float           // in INR
+  dailyRate           Float           // in INR
+  overtimeRatePerHour Float           @default(50.0)
+  gracePeriodMinutes  Int             @default(15)
+  createdAt           DateTime        @default(now())
+  updatedAt           DateTime        @updatedAt
+
+  facility            ParkingFacility @relation(fields: [facilityId], references: [id], onDelete: Cascade)
+
+  @@unique([facilityId, vehicleCategory])
+  @@index([facilityId])
+}
+
+model Booking {
+  id                  String             @id @default(uuid())
+  bookingRef          String             @unique // e.g. BK-20261012-9842
+  userId              String
+  facilityId          String
+  vehicleId           String?
+  assignedSlotId      String?
+  startTime           DateTime
+  expectedEndTime     DateTime
+  actualCheckInTime   DateTime?
+  actualCheckOutTime  DateTime?
+  status              String             @default("CONFIRMED") // PENDING_PAYMENT, CONFIRMED, CHECKED_IN, COMPLETED, CANCELLED, EXPIRED, PAYMENT_FAILED, NO_SHOW
+  vehicleType         String             @default("CAR")
+  vehiclePlate        String?
+  subtotal            Float
+  taxAmount           Float              @default(0.0)
+  totalAmount         Float
+  paymentStatus       String             @default("PENDING") // PENDING, COMPLETED, REFUNDED, FAILED
+  paymentMethod       String             @default("UPI_QR") // ONLINE_GATEWAY, UPI_QR, CASH
+  cancellationReason  String?
+  createdAt           DateTime           @default(now())
+  updatedAt           DateTime           @updatedAt
+
+  user                User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  facility            ParkingFacility    @relation(fields: [facilityId], references: [id], onDelete: Cascade)
+  vehicle             Vehicle?           @relation(fields: [vehicleId], references: [id], onDelete: SetNull)
+  assignedSlot        ParkingSlot?       @relation("AssignedSlot", fields: [assignedSlotId], references: [id], onDelete: SetNull)
+  ticket              Ticket?
+  checkRecords        CheckInOutRecord[]
+  payments            Payment[]
+  reviews             Review[]
+
+  @@index([userId])
+  @@index([facilityId])
+  @@index([bookingRef])
+  @@index([status])
+}
+
+model Ticket {
+  id             String    @id @default(uuid())
+  bookingId      String    @unique
+  ticketNumber   String    @unique // e.g. TKT-74920
+  qrToken        String    @unique // Secure cryptographically verifiable token
+  qrCodeDataUrl  String?   // Base64 QR code image representation
+  status         String    @default("ACTIVE") // ACTIVE, USED, EXPIRED, CANCELLED
+  createdAt      DateTime  @default(now())
+
+  booking        Booking   @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+
+  @@index([ticketNumber])
+  @@index([qrToken])
+}
+
+model CheckInOutRecord {
+  id                 String    @id @default(uuid())
+  bookingId          String
+  eventType          String    // CHECK_IN, CHECK_OUT
+  timestamp          DateTime  @default(now())
+  authorizedStaffId  String
+  remarks            String?
+  createdAt          DateTime  @default(now())
+
+  booking            Booking   @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  staff              User      @relation("StaffMember", fields: [authorizedStaffId], references: [id], onDelete: Restrict)
+
+  @@index([bookingId])
+  @@index([authorizedStaffId])
+}
+
+model Payment {
+  id             String    @id @default(uuid())
+  bookingId      String
+  amount         Float
+  currency       String    @default("INR")
+  paymentMethod  String    // ONLINE_GATEWAY, UPI_QR, CASH
+  gatewayTxnRef  String?
+  paymentStatus  String    @default("SUCCESS") // PENDING, SUCCESS, FAILED, REFUNDED
+  paidAt         DateTime  @default(now())
+  receiptNumber  String    @unique // e.g. RCPT-20261012-1049
+  createdAt      DateTime  @default(now())
+
+  booking        Booking   @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+
+  @@index([bookingId])
+  @@index([receiptNumber])
+}
+
+model Review {
+  id               String          @id @default(uuid())
+  userId           String
+  facilityId       String
+  bookingId        String
+  rating           Int             // 1 to 5
+  comment          String
+  moderationStatus String          @default("APPROVED") // PENDING, APPROVED, REJECTED
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+
+  user             User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  facility         ParkingFacility @relation(fields: [facilityId], references: [id], onDelete: Cascade)
+  booking          Booking         @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, bookingId])
+  @@index([facilityId])
+}
+
+model Favorite {
+  id         String          @id @default(uuid())
+  userId     String
+  facilityId String
+  createdAt  DateTime        @default(now())
+
+  user       User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  facility   ParkingFacility @relation(fields: [facilityId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, facilityId])
+  @@index([userId])
+}
+
+model Notification {
+  id        String   @id @default(uuid())
+  userId    String
+  title     String
+  message   String
+  type      String   @default("GENERAL") // BOOKING, PAYMENT, CHECK_IN, CHECK_OUT, GENERAL
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isRead])
+}
+
+model AuditLog {
+  id         String   @id @default(uuid())
+  actorId    String?
+  action     String   // e.g. CHECK_IN_PERFORMED, FACILITY_MODIFIED, PAYMENT_RECORDED
+  targetType String   // e.g. BOOKING, FACILITY, SLOT, USER
+  targetId   String
+  details    String?  // JSON stringified details
+  ipAddress  String?
+  createdAt  DateTime @default(now())
+
+  actor      User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([actorId])
+  @@index([action])
+  @@index([targetType, targetId])
+}
+
+model AvailabilityEvent {
+  id             String           @id @default(uuid())
+  facilityId     String
+  slotId         String?
+  previousStatus String
+  newStatus      String
+  source         String           @default("SYSTEM") // CHECK_IN, CHECK_OUT, CARETAKER_OVERRIDE, SYSTEM
+  timestamp      DateTime         @default(now())
+
+  facility       ParkingFacility  @relation(fields: [facilityId], references: [id], onDelete: Cascade)
+  slot           ParkingSlot?     @relation(fields: [slotId], references: [id], onDelete: SetNull)
+
+  @@index([facilityId])
+  @@index([timestamp])
+}
