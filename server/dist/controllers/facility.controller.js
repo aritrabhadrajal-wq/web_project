@@ -105,6 +105,8 @@ class FacilityController {
                     state: f.state,
                     latitude: f.latitude,
                     longitude: f.longitude,
+                    entranceLatitude: f.entranceLatitude,
+                    entranceLongitude: f.entranceLongitude,
                     contactPhone: f.contactPhone,
                     operatingHours: f.operatingHours,
                     modelType: f.modelType,

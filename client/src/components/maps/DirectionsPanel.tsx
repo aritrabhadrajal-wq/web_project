@@ -1,21 +1,31 @@
 import React from 'react';
 import { ParkingFacility } from '../../types';
-import { Navigation, Clock, Phone, MapPin, Footprints, ArrowRight, ShieldCheck } from 'lucide-react';
+import { Navigation, Clock, Phone, MapPin, ArrowRight } from 'lucide-react';
 
 interface DirectionsPanelProps {
   facility: ParkingFacility;
+  userCoords?: [number, number];
   onBookClick: (facility: ParkingFacility) => void;
   onClose?: () => void;
 }
 
 export const DirectionsPanel: React.FC<DirectionsPanelProps> = ({
   facility,
+  userCoords,
   onBookClick,
   onClose,
 }) => {
-  const dist = facility.distanceKm || 3.4;
-  const driveMinutes = Math.max(5, Math.round(dist * 2.8));
-  const walkMinutes = 3;
+  const dist = facility.distanceKm;
+  const driveMinutes = dist !== null && dist !== undefined
+    ? Math.max(1, Math.round(dist * 2.8))
+    : null;
+  const directionsUrl = new URL('https://www.google.com/maps/dir/');
+  directionsUrl.searchParams.set('api', '1');
+  directionsUrl.searchParams.set('destination', `${facility.latitude},${facility.longitude}`);
+  directionsUrl.searchParams.set('travelmode', 'driving');
+  if (userCoords) {
+    directionsUrl.searchParams.set('origin', `${userCoords[0]},${userCoords[1]}`);
+  }
 
   return (
     <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-card animate-in fade-in slide-in-from-bottom-2 duration-200">
@@ -35,36 +45,34 @@ export const DirectionsPanel: React.FC<DirectionsPanelProps> = ({
         </div>
       </div>
 
-      {/* Route Breakdown: Origin -> Parking Entrance -> Destination */}
       <div className="bg-slate-50 rounded-xl p-3.5 border border-slate-100 mb-4 space-y-3">
         <div className="flex items-center justify-between text-xs font-semibold text-slate-700">
           <span className="flex items-center space-x-1.5 text-emerald-700 font-bold">
             <Navigation className="w-4 h-4 text-emerald-600" />
-            <span>Driving Route to Entrance</span>
+            <span>Directions to parking</span>
           </span>
-          <span className="flex items-center space-x-1 text-slate-900 font-extrabold">
-            <Clock className="w-3.5 h-3.5 text-slate-500" />
-            <span>~{driveMinutes} mins ({dist} km)</span>
-          </span>
+          {driveMinutes !== null && (
+            <span className="flex items-center space-x-1 text-slate-900 font-extrabold">
+              <Clock className="w-3.5 h-3.5 text-slate-500" />
+              <span>~{driveMinutes} mins · {dist} km</span>
+            </span>
+          )}
         </div>
 
-        <div className="text-[11px] text-slate-500 bg-white p-2.5 rounded-lg border border-slate-100 space-y-1">
-          <div className="flex items-center justify-between">
-            <span className="font-medium text-slate-700">1. Take main access road to entrance gate</span>
-            <span className="text-emerald-600 font-semibold">Direct Access</span>
-          </div>
-          <div className="flex items-center justify-between">
-            <span className="font-medium text-slate-700">2. Automated QR Scanner at Barrier</span>
-            <span className="text-slate-500">Contactless</span>
-          </div>
-        </div>
-
-        <div className="flex items-center justify-between text-xs text-slate-600 border-t border-slate-200/60 pt-2">
-          <span className="flex items-center space-x-1">
-            <Footprints className="w-3.5 h-3.5 text-indigo-500" />
-            <span>Onward walking to nearby venues</span>
-          </span>
-          <span className="font-semibold text-slate-800">~{walkMinutes} mins walk</span>
+        <div className="flex items-center justify-between gap-3">
+          <p className="text-[11px] text-slate-500">
+            {userCoords
+              ? 'Route starts from your current location.'
+              : 'Use your location to see how far away this facility is.'}
+          </p>
+          <a
+            href={directionsUrl.toString()}
+            target="_blank"
+            rel="noreferrer"
+            className="shrink-0 rounded-lg bg-white px-3 py-2 text-[11px] font-bold text-emerald-700 border border-emerald-200 hover:bg-emerald-50 transition-colors"
+          >
+            Open in Maps
+          </a>
         </div>
       </div>
 

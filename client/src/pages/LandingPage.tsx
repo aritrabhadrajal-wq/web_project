@@ -16,9 +16,10 @@ import {
   Star,
   CheckCircle,
   Building2,
-  Smartphone,
   ChevronRight,
+  LocateFixed,
 } from 'lucide-react';
+import { getCurrentLocation } from '../services/geolocation';
 
 interface LandingPageProps {
   onOpenAuthModal: (mode: 'login' | 'register') => void;
@@ -28,6 +29,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenAuthModal }) => 
   const [searchQuery, setSearchQuery] = useState('');
   const [featuredFacilities, setFeaturedFacilities] = useState<ParkingFacility[]>([]);
   const [loading, setLoading] = useState(true);
+  const [isLocating, setIsLocating] = useState(false);
+  const [locationError, setLocationError] = useState('');
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -46,19 +49,16 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenAuthModal }) => 
     navigate(`/find?q=${encodeURIComponent(searchQuery.trim())}`);
   };
 
-  const handleUseCurrentLocation = () => {
-    if (navigator.geolocation) {
-      navigator.geolocation.getCurrentPosition(
-        (pos) => {
-          navigate(`/find?lat=${pos.coords.latitude}&lng=${pos.coords.longitude}`);
-        },
-        () => {
-          // Default to Bangalore Indiranagar if denied
-          navigate(`/find?lat=12.9716&lng=77.6412`);
-        }
-      );
-    } else {
-      navigate('/find');
+  const handleUseCurrentLocation = async () => {
+    setIsLocating(true);
+    setLocationError('');
+    try {
+      const [lat, lng] = await getCurrentLocation();
+      navigate(`/find?lat=${lat}&lng=${lng}`);
+    } catch (error) {
+      setLocationError(error instanceof Error ? error.message : 'We could not get your location. Please try again.');
+    } finally {
+      setIsLocating(false);
     }
   };
 
@@ -109,10 +109,12 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenAuthModal }) => 
                   <button
                     type="button"
                     onClick={handleUseCurrentLocation}
-                    title="Find parking near my GPS location"
-                    className="px-3.5 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl transition-colors whitespace-nowrap"
+                    disabled={isLocating}
+                    title="Use your current location to find nearby parking"
+                    className="px-3.5 py-2.5 bg-slate-100 hover:bg-slate-200 disabled:opacity-60 text-slate-700 text-xs font-semibold rounded-xl transition-colors whitespace-nowrap inline-flex items-center gap-1.5"
                   >
-                    📍 Near Me
+                    <LocateFixed className="w-4 h-4" />
+                    {isLocating ? 'Finding you…' : 'Use my location'}
                   </button>
 
                   <button
@@ -124,6 +126,11 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenAuthModal }) => 
                   </button>
                 </div>
               </form>
+              {locationError && (
+                <p role="alert" className="mt-2 text-sm text-rose-300">
+                  {locationError}
+                </p>
+              )}
 
               {/* Quick Popular Areas in Seed */}
               <div className="flex flex-wrap items-center justify-center gap-2 text-xs text-slate-400 mt-4">

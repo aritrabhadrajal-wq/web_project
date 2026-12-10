@@ -8,7 +8,8 @@ import { DirectionsPanel } from '../components/maps/DirectionsPanel';
 import { ParkingCard } from '../components/parking/ParkingCard';
 import { ParkingFilters, FilterState } from '../components/parking/ParkingFilters';
 import { BookingModal } from '../components/booking/BookingModal';
-import { Map, List, Compass, AlertCircle, RefreshCw } from 'lucide-react';
+import { Map, List, Compass, AlertCircle, RefreshCw, LocateFixed } from 'lucide-react';
+import { getCurrentLocation } from '../services/geolocation';
 
 interface FindParkingPageProps {
   onOpenAuthModal: (mode: 'login' | 'register') => void;
@@ -34,15 +35,42 @@ export const FindParkingPage: React.FC<FindParkingPageProps> = ({ onOpenAuthModa
   const [viewMode, setViewMode] = useState<'split' | 'map' | 'list'>('split');
   const [bookingFacility, setBookingFacility] = useState<ParkingFacility | null>(null);
 
-  // User Coordinates (defaults to Bangalore center)
-  const [userCoords, setUserCoords] = useState<[number, number]>(() => {
+  // Only treat coordinates provided by GPS or the URL as the user's location.
+  const [userCoords, setUserCoords] = useState<[number, number] | null>(() => {
     const lat = searchParams.get('lat');
     const lng = searchParams.get('lng');
-    if (lat && lng) {
-      return [parseFloat(lat), parseFloat(lng)];
+    if (lat !== null && lng !== null) {
+      const latitude = Number(lat);
+      const longitude = Number(lng);
+      if (
+        Number.isFinite(latitude) &&
+        Number.isFinite(longitude) &&
+        latitude >= -90 &&
+        latitude <= 90 &&
+        longitude >= -180 &&
+        longitude <= 180
+      ) {
+        return [latitude, longitude];
+      }
     }
-    return [12.9716, 77.6412];
+    return null;
   });
+  const [isLocating, setIsLocating] = useState(false);
+  const [locationError, setLocationError] = useState('');
+
+  const handleUseCurrentLocation = async () => {
+    setIsLocating(true);
+    setLocationError('');
+    try {
+      const coords = await getCurrentLocation();
+      setSelectedFacility(null);
+      setUserCoords(coords);
+    } catch (error) {
+      setLocationError(error instanceof Error ? error.message : 'We could not get your location. Please try again.');
+    } finally {
+      setIsLocating(false);
+    }
+  };
 
   // Fetch Facilities from API
   const fetchFacilities = async () => {
@@ -50,8 +78,7 @@ export const FindParkingPage: React.FC<FindParkingPageProps> = ({ onOpenAuthModa
     try {
       const res = await api.searchFacilities({
         q: filters.q,
-        lat: userCoords[0],
-        lng: userCoords[1],
+        ...(userCoords ? { lat: userCoords[0], lng: userCoords[1] } : {}),
         vehicleType: filters.vehicleType,
         minPrice: filters.minPrice,
         maxPrice: filters.maxPrice,
@@ -133,28 +160,55 @@ export const FindParkingPage: React.FC<FindParkingPageProps> = ({ onOpenAuthModa
             <span className="text-emerald-700 font-bold">{facilities.length} Locations Active</span>
           </div>
 
-          {/* Mobile Map / List Toggle */}
-          <div className="flex sm:hidden items-center bg-slate-100 p-0.5 rounded-xl border border-slate-200 text-xs">
+          <div className="flex items-center gap-2">
+            {userCoords && (
+              <span className="hidden sm:inline text-xs font-medium text-emerald-700">
+                Using your location
+              </span>
+            )}
             <button
-              onClick={() => setViewMode('list')}
-              className={`px-3 py-1.5 rounded-lg font-bold flex items-center space-x-1 transition-all ${
-                viewMode === 'list' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500'
-              }`}
+              type="button"
+              onClick={handleUseCurrentLocation}
+              disabled={isLocating}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-800 transition-colors hover:bg-emerald-100 disabled:cursor-wait disabled:opacity-60"
+              aria-label={isLocating ? 'Finding your location' : 'Use my current location'}
             >
-              <List className="w-3.5 h-3.5" />
-              <span>List</span>
+              {isLocating ? (
+                <RefreshCw className="h-4 w-4 animate-spin" />
+              ) : (
+                <LocateFixed className="h-4 w-4" />
+              )}
+              <span>{isLocating ? 'Finding you…' : userCoords ? 'Update location' : 'Use my location'}</span>
             </button>
-            <button
-              onClick={() => setViewMode('map')}
-              className={`px-3 py-1.5 rounded-lg font-bold flex items-center space-x-1 transition-all ${
-                viewMode === 'map' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500'
-              }`}
-            >
-              <Map className="w-3.5 h-3.5" />
-              <span>Map</span>
-            </button>
+
+            {/* Mobile Map / List Toggle */}
+            <div className="flex sm:hidden items-center bg-slate-100 p-0.5 rounded-xl border border-slate-200 text-xs">
+              <button
+                onClick={() => setViewMode('list')}
+                className={`px-3 py-1.5 rounded-lg font-bold flex items-center space-x-1 transition-all ${
+                  viewMode === 'list' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500'
+                }`}
+              >
+                <List className="w-3.5 h-3.5" />
+                <span>List</span>
+              </button>
+              <button
+                onClick={() => setViewMode('map')}
+                className={`px-3 py-1.5 rounded-lg font-bold flex items-center space-x-1 transition-all ${
+                  viewMode === 'map' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500'
+                }`}
+              >
+                <Map className="w-3.5 h-3.5" />
+                <span>Map</span>
+              </button>
+            </div>
           </div>
         </div>
+        {locationError && (
+          <p role="alert" className="max-w-7xl mx-auto mt-2 text-xs font-medium text-rose-700">
+            {locationError}
+          </p>
+        )}
       </div>
 
       {/* Main Split Layout */}
@@ -177,6 +231,7 @@ export const FindParkingPage: React.FC<FindParkingPageProps> = ({ onOpenAuthModa
             <div className="mb-6">
               <DirectionsPanel
                 facility={selectedFacility}
+                userCoords={userCoords ?? undefined}
                 onBookClick={(f) => setBookingFacility(f)}
               />
             </div>
@@ -238,7 +293,7 @@ export const FindParkingPage: React.FC<FindParkingPageProps> = ({ onOpenAuthModa
             facilities={facilities}
             selectedFacility={selectedFacility}
             onSelectFacility={(f) => setSelectedFacility(f)}
-            userCoords={userCoords}
+            userCoords={userCoords ?? undefined}
           />
         </div>
       </div>

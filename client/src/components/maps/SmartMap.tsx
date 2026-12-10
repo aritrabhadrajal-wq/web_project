@@ -69,12 +69,12 @@ export const SmartMap: React.FC<SmartMapProps> = ({
   facilities,
   selectedFacility,
   onSelectFacility,
-  userCoords = [12.9716, 77.6412], // Default Bangalore Center
+  userCoords,
   destinationCoords,
 }) => {
   const defaultCenter: [number, number] = selectedFacility
     ? [selectedFacility.latitude, selectedFacility.longitude]
-    : userCoords;
+    : userCoords || [12.9716, 77.6412];
 
   return (
     <div className="relative w-full h-full rounded-2xl overflow-hidden border border-slate-200 shadow-sm">
@@ -92,33 +92,35 @@ export const SmartMap: React.FC<SmartMapProps> = ({
         <MapController center={defaultCenter} zoom={selectedFacility ? 15 : 13} />
 
         {/* User Location Marker */}
-        <Marker
-          position={userCoords}
-          icon={L.divIcon({
-            className: 'user-location-marker',
-            html: `
-              <div style="
-                background: #3b82f6;
-                width: 20px;
-                height: 20px;
-                border-radius: 50%;
-                border: 3px solid white;
-                box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.4);
-              "></div>
-            `,
-            iconSize: [20, 20],
-            iconAnchor: [10, 10],
-          })}
-        >
-          <Popup>
-            <div className="p-1 text-xs font-semibold text-slate-800">
-              📍 Your Current Origin Location
-            </div>
-          </Popup>
-        </Marker>
+        {userCoords && (
+          <Marker
+            position={userCoords}
+            icon={L.divIcon({
+              className: 'user-location-marker',
+              html: `
+                <div style="
+                  background: #3b82f6;
+                  width: 20px;
+                  height: 20px;
+                  border-radius: 50%;
+                  border: 3px solid white;
+                  box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.4);
+                "></div>
+              `,
+              iconSize: [20, 20],
+              iconAnchor: [10, 10],
+            })}
+          >
+            <Popup>
+              <div className="p-1 text-xs font-semibold text-slate-800">
+                Your current location
+              </div>
+            </Popup>
+          </Marker>
+        )}
 
         {/* Route Polyline if facility is selected */}
-        {selectedFacility && (
+        {selectedFacility && userCoords && (
           <Polyline
             positions={[
               userCoords,
@@ -211,10 +213,12 @@ export const SmartMap: React.FC<SmartMapProps> = ({
           <span className="w-2.5 h-2.5 rounded-full bg-rose-500"></span>
           <span className="text-slate-700 font-medium">Full</span>
         </div>
-        <div className="flex items-center space-x-1.5">
-          <span className="w-2.5 h-2.5 rounded-full bg-blue-500"></span>
-          <span className="text-slate-700 font-medium">You</span>
-        </div>
+        {userCoords && (
+          <div className="flex items-center space-x-1.5">
+            <span className="w-2.5 h-2.5 rounded-full bg-blue-500"></span>
+            <span className="text-slate-700 font-medium">You</span>
+          </div>
+        )}
       </div>
     </div>
   );
