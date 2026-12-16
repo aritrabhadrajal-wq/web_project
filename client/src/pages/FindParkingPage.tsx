@@ -8,8 +8,11 @@ import { DirectionsPanel } from '../components/maps/DirectionsPanel';
 import { ParkingCard } from '../components/parking/ParkingCard';
 import { ParkingFilters, FilterState } from '../components/parking/ParkingFilters';
 import { BookingModal } from '../components/booking/BookingModal';
+ Updated upstream
 import { Map, List, Compass, AlertCircle, RefreshCw, LocateFixed } from 'lucide-react';
 import { getCurrentLocation } from '../services/geolocation';
+import { Map, List, Compass, AlertCircle, RefreshCw, Navigation } from 'lucide-react';
+ Stashed changes
 
 interface FindParkingPageProps {
   onOpenAuthModal: (mode: 'login' | 'register') => void;
@@ -34,6 +37,8 @@ export const FindParkingPage: React.FC<FindParkingPageProps> = ({ onOpenAuthModa
   const [loading, setLoading] = useState(true);
   const [viewMode, setViewMode] = useState<'split' | 'map' | 'list'>('split');
   const [bookingFacility, setBookingFacility] = useState<ParkingFacility | null>(null);
+  const [isTrackingLocation, setIsTrackingLocation] = useState(false);
+  const [locationError, setLocationError] = useState('');
 
   // Only treat coordinates provided by GPS or the URL as the user's location.
   const [userCoords, setUserCoords] = useState<[number, number] | null>(() => {
@@ -71,6 +76,41 @@ export const FindParkingPage: React.FC<FindParkingPageProps> = ({ onOpenAuthModa
       setIsLocating(false);
     }
   };
+
+  useEffect(() => {
+    if (!isTrackingLocation) return;
+
+    if (!navigator.geolocation) {
+      setLocationError('Location tracking is not supported by this browser.');
+      setIsTrackingLocation(false);
+      return;
+    }
+
+    const watchId = navigator.geolocation.watchPosition(
+      ({ coords }) => {
+        setLocationError('');
+        setUserCoords((previous) => {
+          const latitudeDelta = (coords.latitude - previous[0]) * 111_000;
+          const longitudeDelta =
+            (coords.longitude - previous[1]) * 111_000 * Math.cos((previous[0] * Math.PI) / 180);
+          return Math.hypot(latitudeDelta, longitudeDelta) < 50
+            ? previous
+            : [coords.latitude, coords.longitude];
+        });
+      },
+      (error) => {
+        setLocationError(
+          error.code === error.PERMISSION_DENIED
+            ? 'Location permission was denied.'
+            : 'Unable to get your location. Check your device settings and try again.'
+        );
+        setIsTrackingLocation(false);
+      },
+      { enableHighAccuracy: true, maximumAge: 5_000, timeout: 10_000 }
+    );
+
+    return () => navigator.geolocation.clearWatch(watchId);
+  }, [isTrackingLocation]);
 
   // Fetch Facilities from API
   const fetchFacilities = async () => {
@@ -160,6 +200,7 @@ export const FindParkingPage: React.FC<FindParkingPageProps> = ({ onOpenAuthModa
             <span className="text-emerald-700 font-bold">{facilities.length} Locations Active</span>
           </div>
 
+<<<<<<< Updated upstream
           <div className="flex items-center gap-2">
             {userCoords && (
               <span className="hidden sm:inline text-xs font-medium text-emerald-700">
@@ -179,6 +220,24 @@ export const FindParkingPage: React.FC<FindParkingPageProps> = ({ onOpenAuthModa
                 <LocateFixed className="h-4 w-4" />
               )}
               <span>{isLocating ? 'Finding you…' : userCoords ? 'Update location' : 'Use my location'}</span>
+=======
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => {
+                setLocationError('');
+                setIsTrackingLocation((tracking) => !tracking);
+              }}
+              aria-pressed={isTrackingLocation}
+              className={`px-3 py-2 rounded-lg border text-xs font-bold flex items-center gap-2 transition-colors ${
+                isTrackingLocation
+                  ? 'bg-emerald-50 border-emerald-300 text-emerald-800'
+                  : 'bg-white border-slate-300 text-slate-700 hover:bg-slate-50'
+              }`}
+            >
+              <Navigation className="w-4 h-4" />
+              <span>{isTrackingLocation ? 'Stop tracking' : 'Track my location'}</span>
+>>>>>>> Stashed changes
             </button>
 
             {/* Mobile Map / List Toggle */}
@@ -205,7 +264,11 @@ export const FindParkingPage: React.FC<FindParkingPageProps> = ({ onOpenAuthModa
           </div>
         </div>
         {locationError && (
+<<<<<<< Updated upstream
           <p role="alert" className="max-w-7xl mx-auto mt-2 text-xs font-medium text-rose-700">
+=======
+          <p role="status" className="max-w-7xl mx-auto mt-2 text-xs text-rose-700">
+>>>>>>> Stashed changes
             {locationError}
           </p>
         )}
@@ -293,7 +356,12 @@ export const FindParkingPage: React.FC<FindParkingPageProps> = ({ onOpenAuthModa
             facilities={facilities}
             selectedFacility={selectedFacility}
             onSelectFacility={(f) => setSelectedFacility(f)}
+<<<<<<< Updated upstream
             userCoords={userCoords ?? undefined}
+=======
+            userCoords={userCoords}
+            isTrackingLocation={isTrackingLocation}
+>>>>>>> Stashed changes
           />
         </div>
       </div>

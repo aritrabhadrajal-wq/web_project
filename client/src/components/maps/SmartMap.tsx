@@ -7,6 +7,7 @@ interface SmartMapProps {
   onSelectFacility: (facility: ParkingFacility) => void;
   userCoords?: [number, number];
   destinationCoords?: [number, number];
+  isTrackingLocation?: boolean;
 }
 
 interface GoogleMapModules {
@@ -120,6 +121,7 @@ export const SmartMap: React.FC<SmartMapProps> = ({
   facilities,
   selectedFacility,
   onSelectFacility,
+<<<<<<< Updated upstream
   userCoords,
 }) => {
   const mapElementRef = useRef<HTMLDivElement>(null);
@@ -379,6 +381,17 @@ export const SmartMap: React.FC<SmartMapProps> = ({
       routeLinesRef.current = [];
     };
   }, [mapReady, selectedFacility, userCoords]);
+=======
+  userCoords = [12.9716, 77.6412], // Default Bangalore Center
+  destinationCoords,
+  isTrackingLocation = false,
+}) => {
+  const defaultCenter: [number, number] = isTrackingLocation
+    ? userCoords
+    : selectedFacility
+    ? [selectedFacility.latitude, selectedFacility.longitude]
+    : userCoords;
+>>>>>>> Stashed changes
 
   return (
     <div className="relative w-full h-full rounded-2xl overflow-hidden border border-slate-200 shadow-sm">
