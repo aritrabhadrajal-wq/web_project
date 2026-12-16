@@ -40,7 +40,7 @@ SmartPark is a full-stack, database-driven smart parking discovery, booking, and
 
 | Layer | Technologies |
 |---|---|
-| **Frontend** | React 18, TypeScript, Vite 6, Tailwind CSS, React Router 7, Leaflet & OpenStreetMap, Lucide Icons, Canvas Confetti |
+| **Frontend** | React 18, TypeScript, Vite 6, Tailwind CSS, React Router 7, Google Maps JavaScript API (Places and Routes), Lucide Icons, Canvas Confetti |
 | **Backend** | Node.js, Express, TypeScript, Prisma ORM, Server-Sent Events (SSE), JSON Web Tokens (JWT), Bcrypt, QRCode, Zod |
 | **Database** | SQLite (zero-config local dev: `dev.db`) / PostgreSQL (production ready with Prisma) |
 | **Testing** | Vitest (unit & end-to-end integration test suite) |
@@ -48,6 +48,14 @@ SmartPark is a full-stack, database-driven smart parking discovery, booking, and
 ---
 
 ## 🚀 Quick Start Guide
+
+### Google Maps setup
+Create a Google Maps Platform API key and put it in `client/.env`:
+```env
+VITE_GOOGLE_MAPS_API_KEY=your_browser_api_key
+```
+
+Enable billing and the **Maps JavaScript API**, **Places API (New)**, and **Routes API** in the associated Google Cloud project. Restrict the key to your deployed website's HTTP referrers (including local development origins as needed) and restrict API access to those three APIs. This key is necessarily visible to browsers; do not use a server-side secret key here.
 
 ### 1. Prerequisites
 - **Node.js** v18+ (tested on Node.js v26.8.1)
